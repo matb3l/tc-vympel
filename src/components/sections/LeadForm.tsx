@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useActionState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { submitLead, type SubmitLeadState } from '@/app/actions/submitLead';
 
 const PRODUCTION_TYPES = [
   'Колбасы варёные и варёно-копчёные',
@@ -25,44 +26,26 @@ const INTERESTS = [
   'ВЭД и логистика',
 ];
 
-const VOLUMES = [
-  'До 5 т',
-  '5–20 т',
-  '20–100 т',
-  '100–500 т',
-  '500+ т',
-];
+const VOLUMES = ['До 5 т', '5–20 т', '20–100 т', '100–500 т', '500+ т'];
 
 type Step = 1 | 2 | 3 | 4;
 
-export function LeadForm() {
-  const [step, setStep] = useState<Step>(1);
-  const [done, setDone] = useState(false);
+const initialState: SubmitLeadState = { ok: false };
 
+export function LeadForm() {
+  const [state, action, pending] = useActionState(submitLead, initialState);
+
+  const [step, setStep] = useState<Step>(1);
   const [productionTypes, setProductionTypes] = useState<string[]>([]);
   const [interests, setInterests] = useState<string[]>([]);
   const [volume, setVolume] = useState('');
-  const [name, setName] = useState('');
-  const [company, setCompany] = useState('');
-  const [phone, setPhone] = useState('');
-  const [comment, setComment] = useState('');
   const [agreed, setAgreed] = useState(false);
-  const [loading, setLoading] = useState(false);
 
   function toggleArr(arr: string[], set: (v: string[]) => void, val: string) {
     set(arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val]);
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!agreed || !phone || !name) return;
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
-    setLoading(false);
-    setDone(true);
-  }
-
-  if (done) {
+  if (state.ok) {
     return (
       <section className="py-24 bg-surface" id="lead-form">
         <div className="container-page">
@@ -74,7 +57,10 @@ export function LeadForm() {
               Заявка ушла к нашему технологу
             </h2>
             <p className="text-fg-muted text-sm leading-relaxed">
-              Свяжемся в течение рабочего дня. На срочные вопросы — звоните: +7 495 787-04-76
+              Свяжемся в течение рабочего дня. На срочные вопросы — звоните:{' '}
+              <a href="tel:+74957870476" className="text-chrome hover:underline">
+                +7 495 787-04-76
+              </a>
             </p>
           </div>
         </div>
@@ -96,26 +82,17 @@ export function LeadForm() {
               Расскажите, что нужно — пришлём расчёт, образцы и спецификации с печатью. Без обязательств покупки.
             </p>
             {/* Step indicator */}
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
               {([1, 2, 3, 4] as Step[]).map((s) => (
                 <div key={s} className="flex items-center gap-2">
-                  <div
-                    className={cn(
-                      'w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold',
-                      step >= s
-                        ? 'bg-accent text-fg'
-                        : 'bg-surface-2 text-fg-dim',
-                    )}
-                  >
+                  <div className={cn(
+                    'w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold',
+                    step >= s ? 'bg-accent text-fg' : 'bg-surface-2 text-fg-dim',
+                  )}>
                     {step > s ? <Check size={12} /> : s}
                   </div>
                   {s < 4 && (
-                    <div
-                      className={cn(
-                        'h-px w-8',
-                        step > s ? 'bg-accent' : 'bg-border',
-                      )}
-                    />
+                    <div className={cn('h-px w-8', step > s ? 'bg-accent' : 'bg-border')} />
                   )}
                 </div>
               ))}
@@ -123,36 +100,36 @@ export function LeadForm() {
           </div>
 
           {/* Right form */}
-          <form onSubmit={submit} className="bg-bg border border-border p-8">
+          <form action={action} className="bg-bg border border-border p-8">
+            {/* Hidden fields carry previous steps */}
+            {productionTypes.map((t) => (
+              <input key={t} type="hidden" name="productionTypes" value={t} />
+            ))}
+            {interests.map((i) => (
+              <input key={i} type="hidden" name="interests" value={i} />
+            ))}
+            <input type="hidden" name="volume" value={volume} />
+
             {/* Step 1 */}
             {step === 1 && (
               <div>
-                <h3 className="text-base font-medium text-fg mb-6">
-                  Что вы производите?
-                </h3>
+                <h3 className="text-base font-medium text-fg mb-6">Что вы производите?</h3>
                 <div className="space-y-2 mb-8">
                   {PRODUCTION_TYPES.map((t) => (
-                    <button
-                      type="button"
-                      key={t}
+                    <button type="button" key={t}
                       onClick={() => toggleArr(productionTypes, setProductionTypes, t)}
                       className={cn(
                         'w-full text-left px-4 py-3 text-sm border transition-colors',
                         productionTypes.includes(t)
                           ? 'border-accent text-fg bg-accent/10'
                           : 'border-border text-fg-muted hover:border-fg-dim hover:text-fg',
-                      )}
-                    >
+                      )}>
                       {t}
                     </button>
                   ))}
                 </div>
-                <Button
-                  type="button"
-                  className="w-full"
-                  onClick={() => setStep(2)}
-                  disabled={productionTypes.length === 0}
-                >
+                <Button type="button" className="w-full" onClick={() => setStep(2)}
+                  disabled={productionTypes.length === 0}>
                   Далее <ArrowRight size={14} />
                 </Button>
               </div>
@@ -161,36 +138,25 @@ export function LeadForm() {
             {/* Step 2 */}
             {step === 2 && (
               <div>
-                <h3 className="text-base font-medium text-fg mb-6">
-                  Что нужно?
-                </h3>
+                <h3 className="text-base font-medium text-fg mb-6">Что нужно?</h3>
                 <div className="grid grid-cols-2 gap-2 mb-8">
                   {INTERESTS.map((t) => (
-                    <button
-                      type="button"
-                      key={t}
+                    <button type="button" key={t}
                       onClick={() => toggleArr(interests, setInterests, t)}
                       className={cn(
                         'text-left px-3 py-2.5 text-xs border transition-colors',
                         interests.includes(t)
                           ? 'border-accent text-fg bg-accent/10'
                           : 'border-border text-fg-muted hover:border-fg-dim hover:text-fg',
-                      )}
-                    >
+                      )}>
                       {t}
                     </button>
                   ))}
                 </div>
                 <div className="flex gap-3">
-                  <Button type="button" variant="secondary" onClick={() => setStep(1)}>
-                    Назад
-                  </Button>
-                  <Button
-                    type="button"
-                    className="flex-1"
-                    onClick={() => setStep(3)}
-                    disabled={interests.length === 0}
-                  >
+                  <Button type="button" variant="secondary" onClick={() => setStep(1)}>Назад</Button>
+                  <Button type="button" className="flex-1" onClick={() => setStep(3)}
+                    disabled={interests.length === 0}>
                     Далее <ArrowRight size={14} />
                   </Button>
                 </div>
@@ -200,36 +166,24 @@ export function LeadForm() {
             {/* Step 3 */}
             {step === 3 && (
               <div>
-                <h3 className="text-base font-medium text-fg mb-6">
-                  Объём производства в месяц?
-                </h3>
+                <h3 className="text-base font-medium text-fg mb-6">Объём производства в месяц?</h3>
                 <div className="space-y-2 mb-8">
                   {VOLUMES.map((v) => (
-                    <button
-                      type="button"
-                      key={v}
-                      onClick={() => setVolume(v)}
+                    <button type="button" key={v} onClick={() => setVolume(v)}
                       className={cn(
                         'w-full text-left px-4 py-3 text-sm border transition-colors',
                         volume === v
                           ? 'border-accent text-fg bg-accent/10'
                           : 'border-border text-fg-muted hover:border-fg-dim hover:text-fg',
-                      )}
-                    >
+                      )}>
                       {v}
                     </button>
                   ))}
                 </div>
                 <div className="flex gap-3">
-                  <Button type="button" variant="secondary" onClick={() => setStep(2)}>
-                    Назад
-                  </Button>
-                  <Button
-                    type="button"
-                    className="flex-1"
-                    onClick={() => setStep(4)}
-                    disabled={!volume}
-                  >
+                  <Button type="button" variant="secondary" onClick={() => setStep(2)}>Назад</Button>
+                  <Button type="button" className="flex-1" onClick={() => setStep(4)}
+                    disabled={!volume}>
                     Далее <ArrowRight size={14} />
                   </Button>
                 </div>
@@ -239,69 +193,49 @@ export function LeadForm() {
             {/* Step 4 */}
             {step === 4 && (
               <div>
-                <h3 className="text-base font-medium text-fg mb-6">
-                  Контакты
-                </h3>
+                <h3 className="text-base font-medium text-fg mb-6">Контакты</h3>
+                {state.error && (
+                  <p className="text-sm text-red-400 mb-4 border border-red-400/30 px-3 py-2">
+                    {state.error}
+                  </p>
+                )}
                 <div className="space-y-3 mb-6">
-                  <input
-                    type="text"
-                    placeholder="Имя и должность *"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Компания"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors"
-                  />
-                  <input
-                    type="tel"
-                    placeholder="Телефон *"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    required
-                    className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors"
-                  />
-                  <textarea
-                    placeholder="Комментарий (свободно)"
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    rows={3}
-                    className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors resize-none"
-                  />
+                  <div>
+                    <input type="text" name="name" placeholder="Имя и должность *" required
+                      className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors" />
+                    {state.fieldErrors?.name && (
+                      <p className="text-xs text-red-400 mt-1">{state.fieldErrors.name[0]}</p>
+                    )}
+                  </div>
+                  <input type="text" name="company" placeholder="Компания"
+                    className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors" />
+                  <div>
+                    <input type="tel" name="phone" placeholder="Телефон *" required
+                      className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors" />
+                    {state.fieldErrors?.phone && (
+                      <p className="text-xs text-red-400 mt-1">{state.fieldErrors.phone[0]}</p>
+                    )}
+                  </div>
+                  <textarea name="comment" placeholder="Комментарий (свободно)" rows={3}
+                    className="w-full bg-surface border border-border text-fg placeholder:text-fg-dim text-sm px-4 py-3 focus:outline-none focus:border-chrome transition-colors resize-none" />
                 </div>
-                <label className="flex items-start gap-3 mb-6 cursor-pointer group">
-                  <button
-                    type="button"
-                    onClick={() => setAgreed(!agreed)}
+                <label className="flex items-start gap-3 mb-6 cursor-pointer">
+                  <button type="button" onClick={() => setAgreed(!agreed)}
                     className={cn(
                       'mt-0.5 w-4 h-4 border shrink-0 flex items-center justify-center transition-colors',
                       agreed ? 'bg-accent border-accent' : 'border-border',
-                    )}
-                  >
+                    )}>
                     {agreed && <Check size={10} className="text-fg" />}
                   </button>
                   <span className="text-xs text-fg-dim leading-relaxed">
                     Согласен на обработку персональных данных в соответствии с{' '}
-                    <a href="/privacy" className="text-chrome hover:underline">
-                      политикой конфиденциальности
-                    </a>
+                    <a href="/privacy" className="text-chrome hover:underline">политикой</a>
                   </span>
                 </label>
                 <div className="flex gap-3">
-                  <Button type="button" variant="secondary" onClick={() => setStep(3)}>
-                    Назад
-                  </Button>
-                  <Button
-                    type="submit"
-                    className="flex-1"
-                    disabled={!agreed || !name || !phone || loading}
-                  >
-                    {loading ? 'Отправляем…' : 'Получить КП →'}
+                  <Button type="button" variant="secondary" onClick={() => setStep(3)}>Назад</Button>
+                  <Button type="submit" className="flex-1" disabled={!agreed || pending}>
+                    {pending ? 'Отправляем…' : 'Получить КП →'}
                   </Button>
                 </div>
               </div>

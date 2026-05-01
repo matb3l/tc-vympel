@@ -1,3 +1,4 @@
+import { organizationJsonLd } from '@/lib/seo/jsonld';
 import { Hero } from '@/components/sections/Hero';
 import { Categories } from '@/components/sections/Categories';
 import { Brands } from '@/components/sections/Brands';

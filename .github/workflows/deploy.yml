@@ -1,0 +1,54 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      REGISTRY: cr.yandex
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to Yandex Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: cr.yandex
+          username: json_key
+          password: ${{ secrets.YC_KEY_JSON }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          tags: |
+            cr.yandex/${{ secrets.YC_REGISTRY_ID }}/tc-vympel:latest
+            cr.yandex/${{ secrets.YC_REGISTRY_ID }}/tc-vympel:${{ github.sha }}
+          build-args: |
+            NEXT_PUBLIC_METRIKA_ID=${{ secrets.NEXT_PUBLIC_METRIKA_ID }}
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      REGISTRY_ID: ${{ secrets.YC_REGISTRY_ID }}
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.PROD_HOST }}
+          username: ${{ secrets.PROD_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          envs: IMAGE_TAG,REGISTRY_ID
+          script: |
+            set -e
+            cd /srv/tc-vympel
+            docker pull "cr.yandex/${REGISTRY_ID}/tc-vympel:${IMAGE_TAG}"
+            IMAGE_TAG="${IMAGE_TAG}" docker compose up -d --no-deps app
+            docker image prune -f
