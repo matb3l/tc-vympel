@@ -1,10 +1,9 @@
 import { Resend } from 'resend';
 import type { LeadEvent } from './schema';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 export async function notifyEmail(event: LeadEvent): Promise<void> {
   if (!process.env.RESEND_API_KEY) return;
+  const resend = new Resend(process.env.RESEND_API_KEY);
 
   const to = process.env.LEADS_EMAIL_TO ?? 'sales@tcvympel.ru';
   const { data, type } = event;
